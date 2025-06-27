@@ -1,5 +1,5 @@
 entrypoint = "index.html"
-modules = ["web"]
+modules = ["python-3.11", "web"]
 
 [nix]
 channel = "stable-24_11"
@@ -28,3 +28,42 @@ waitForPort = 80
 [[ports]]
 localPort = 80
 externalPort = 80
+import pandas as pd
+
+# 1. LOAD YOUR EXCEL FILE
+excel_file = "YOUR_FILENAME.xlsx"  # <-- Change this to your Excel file name
+df = pd.read_excel(excel_file)
+
+# 2. RENAME COLUMNS
+rename_dict = {
+    "Unnamed: 0": "Question Number",
+    "Unnamed: 4": "Question Text",
+    "Unnamed: 5": "Section Name",          # hidden
+    "Unnamed: 6": "Question Short Text",   # hidden
+    "Unnamed: 7": "Question Response Type",
+    "Unnamed: 8": "Risk Calculation Factor",  # hidden
+    "Unnamed: 9": "Photo Response Requirement",
+    # Unnamed: 10-13 handled below!
+}
+df.rename(columns=rename_dict, inplace=True)
+
+# 3. CREATE THE "Vessel Type" FIELD
+def vessel_types(row):
+    vessel_map = {
+        "Chemical": row.get("Unnamed: 10"),
+        "LNG": row.get("Unnamed: 11"),
+        "LPG": row.get("Unnamed: 12"),
+        "Oil": row.get("Unnamed: 13"),
+    }
+    types = [vt for vt, val in vessel_map.items() if str(val).strip().lower() in ["true", "yes", "1"]]
+    return ", ".join(types) if types else ""
+
+df["Vessel Type"] = df.apply(vessel_types, axis=1)
+
+# 4. REMOVE THE OLD VESSEL COLUMNS
+df.drop(columns=["Unnamed: 10", "Unnamed: 11", "Unnamed: 12", "Unnamed: 13"], inplace=True)
+
+# 5. SAVE TO JSON
+df = df.fillna("")
+df.to_json("sire_questions_all_columns_named.json", orient="records", force_ascii=False, indent=2)
+print("Done! Your clean JSON is: sire_questions_all_columns_named.json")
